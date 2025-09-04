@@ -2,8 +2,8 @@ resources:
   - name: GitRepo_NMishraa
     type: GitRepo
     configuration:
-      path: neha-mishraa/actions-demo  # GitHub org/repo
-      gitProvider: "GitHub_NMishraa"  # must match your JFrog GitHub integration
+      path: neha-mishraa/actions-demo 
+      gitProvider: "GitHub_NMishraa" 
       branches:
         include: main
 
