@@ -1,0 +1,35 @@
+resources:
+  - name: GitRepo_NMishraa
+    type: GitRepo
+    configuration:
+      path: neha-mishraa/actions-demo  # GitHub org/repo
+      gitProvider: "GitHub_NMishraa"  # must match your JFrog GitHub integration
+      branches:
+        include: main
+
+pipelines:
+  - name: trigger_github_action_and_wait
+    steps:
+      - name: run_e2e_github_action
+        type: Bash
+        configuration:
+          integrations:
+            - name: GitHub_NMishraa
+          environmentVariables:
+            GITHUB_OWNER: "neha-mishraa"
+            GITHUB_REPO: "actions-demo"
+            GITHUB_WORKFLOW: "e2e.yml"
+            GITHUB_REF: "main"
+        execution:
+          onExecute:
+            - "echo '🔗 Triggering GitHub Action workflow: ${GITHUB_WORKFLOW}...'"
+            - "curl -s -X POST -H 'Accept: application/vnd.github+json' -H 'Authorization: Bearer ${int_GitHub_NMishraa_token}' https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/actions/workflows/${GITHUB_WORKFLOW}/dispatches -d '{\"ref\":\"${GITHUB_REF}\"}'"
+            - "echo '✅ Workflow dispatch triggered for ref ${GITHUB_REF}'"
+            - "echo '⏳ Waiting for workflow run to start...'"
+            - "sleep 10"
+            - "RUN_ID=$(curl -s -H 'Authorization: Bearer ${int_GitHub_NMishraa_token}' https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/actions/runs?branch=${GITHUB_REF}&event=workflow_dispatch | jq -r '.workflow_runs[0].id'); if [ \"$RUN_ID\" == 'null' ] || [ -z \"$RUN_ID\" ]; then echo '❌ Could not find workflow run after dispatch.'; exit 1; fi; echo \"📌 Workflow run ID: $RUN_ID\"; echo \"🔗 GitHub Action logs: https://github.com/${GITHUB_OWNER}/${GITHUB_REPO}/actions/runs/$RUN_ID\""
+            - "STATUS=in_progress"
+            - "while [[ \"$STATUS\" == \"in_progress\" || \"$STATUS\" == \"queued\" ]]; do RESP=$(curl -s -H 'Authorization: Bearer ${int_GitHub_NMishraa_token}' https://api.github.com/repos/${GITHUB_OWNER}/${GITHUB_REPO}/actions/runs/${RUN_ID}); STATUS=$(echo $RESP | jq -r '.status'); CONCLUSION=$(echo $RESP | jq -r '.conclusion'); echo \"🔄 Status: $STATUS | Conclusion: $CONCLUSION\"; sleep 20; done"
+            - "if [[ \"$CONCLUSION\" != \"success\" ]]; then echo \"❌ GitHub Action failed with conclusion: $CONCLUSION\"; exit 1; fi"
+            - "echo '✅ GitHub Action completed successfully!'"
+
